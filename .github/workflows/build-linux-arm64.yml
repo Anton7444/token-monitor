@@ -1,0 +1,39 @@
+name: Build Linux ARM64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+
+jobs:
+  build-linux-arm64:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Platform evidence
+        run: node -p "process.platform + '-' + process.arch"
+      - run: npm ci
+      - name: Ensure vendored tokscale (arm64)
+        run: node scripts/ensure-vendored-tokscale.js --platform=linux-arm64
+      - name: Verify vendored tokscale
+        run: node scripts/verify-vendored-tokscale.js
+      - name: Build Linux ARM64 artifacts
+        run: npx electron-builder --config scripts/electron-builder.config.js --linux AppImage tar.gz --arm64 --publish never --config.linux.artifactName="Token-Monitor-\${version}-\${arch}.\${ext}"
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: token-monitor-linux-arm64
+          if-no-files-found: error
+          path: |
+            dist/*.AppImage
+            dist/*.tar.gz
+            dist/*.blockmap
+            dist/latest-linux*.yml
